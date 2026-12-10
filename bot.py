@@ -10,6 +10,7 @@ import data
 
 #TOKEN = os.getenv("MAXART_BOT_TOKEN", "ВАШ_ТОКЕН_ЗДЕСЬ")
 TOKEN = "7235350097:AAEbiFv6bhCq5ymsAqfDBUCftG4xH1poHXk"
+
 MAIN_ADMIN_ID = 123456789  # Замените на ваш ID
 
 bot = TeleBot(TOKEN, parse_mode="HTML")
@@ -17,6 +18,8 @@ bot = TeleBot(TOKEN, parse_mode="HTML")
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
 authorized_admins = {}
+user_last_album_ids = {}
+user_show5_messages = {}
 
 TEMP_DIR = "temp_photos"
 if not os.path.exists(TEMP_DIR):
@@ -24,8 +27,13 @@ if not os.path.exists(TEMP_DIR):
 
 
 def download_image(url, filename):
+    """Скачивает картинку, имитируя запрос от браузера (fallback метод)."""
     try:
-        response = requests.get(url, stream=True, timeout=30)
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+        # verify=False отключает проверку SSL (помогает, если на сервере сбиты сертификаты)
+        response = requests.get(url, headers=headers, stream=True, timeout=30, verify=False)
         response.raise_for_status()
         filepath = os.path.join(TEMP_DIR, filename)
         with open(filepath, 'wb') as f:
@@ -39,6 +47,14 @@ def download_image(url, filename):
 
 def send_main_menu(chat_id, message_id=None):
     keyboard = core.get_main_menu()
+
+    if chat_id in user_show5_messages:
+        for mid in user_show5_messages[chat_id]:
+            try:
+                bot.delete_message(chat_id, mid)
+            except:
+                pass
+        user_show5_messages[chat_id] = []
 
     if message_id:
         try:
@@ -67,63 +83,93 @@ def send_main_menu(chat_id, message_id=None):
         bot.send_message(chat_id=chat_id, text=data.WELCOME_TEXT, reply_markup=keyboard)
 
 
-def send_catalog_item(chat_id, cat_id, index, message_id=None, is_edit=False):
+def send_catalog_project(chat_id, cat_id, project_index, message_id=None, is_edit=False):
     if cat_id.startswith("cat_"):
         cat_id = cat_id[4:]
 
     if cat_id not in data.CATALOG:
-        logging.error(f"Категория {cat_id} не найдена в CATALOG!")
         return
 
     cat_data = data.CATALOG[cat_id]
-    photo_url = cat_data["photos"][index]
-    caption = f"<b>{cat_data['title']}</b>\nФото {index + 1} из {len(cat_data['photos'])}"
+    project_urls = cat_data["projects"][project_index]
+
+    caption = f"<b>{cat_data['title']} вариант {project_index + 1}</b>"
 
     user_favs = core.user_favorites.get(chat_id, [])
-    is_fav = photo_url in user_favs
-    keyboard = core.get_catalog_view_menu(cat_id, index, photo_url, is_fav)
+    is_fav = project_urls[0] in [p[0] for p in user_favs] if user_favs else False
 
-    try:
-        if is_edit and message_id:
-            bot.edit_message_media(chat_id=chat_id, message_id=message_id,
-                                   media=types.InputMediaPhoto(media=photo_url, caption=caption, parse_mode="HTML"),
-                                   reply_markup=keyboard)
-        else:
-            bot.send_photo(chat_id=chat_id, photo=photo_url, caption=caption, reply_markup=keyboard, parse_mode="HTML")
-        return
-    except ApiTelegramException as e:
-        if "message is not modified" in str(e):
-            return
-        logging.warning(f"Не удалось отправить фото по URL, пробуем скачать: {e}")
+    keyboard = core.get_catalog_view_menu(cat_id, project_index, is_fav)
 
-    local_path = download_image(photo_url, f"{cat_id}_{index}.jpg")
-    if local_path and os.path.exists(local_path):
-        try:
-            with open(local_path, 'rb') as photo_file:
-                if is_edit and message_id:
-                    bot.edit_message_media(chat_id=chat_id, message_id=message_id,
-                                           media=types.InputMediaPhoto(media=photo_file, caption=caption,
-                                                                       parse_mode="HTML"), reply_markup=keyboard)
-                else:
-                    bot.send_photo(chat_id=chat_id, photo=photo_file, caption=caption, reply_markup=keyboard,
-                                   parse_mode="HTML")
-        except Exception as e:
-            logging.error(f"Ошибка отправки локального файла: {e}")
-        finally:
+    # Удаляем старые сообщения при листании
+    if is_edit:
+        old_album_ids = user_last_album_ids.get(chat_id, [])
+        for old_id in old_album_ids:
             try:
-                os.remove(local_path)
+                bot.delete_message(chat_id, old_id)
             except:
                 pass
+        user_last_album_ids[chat_id] = []
+        if message_id:
+            try:
+                bot.delete_message(chat_id, message_id)
+            except:
+                pass
+
+        if chat_id in user_show5_messages:
+            for mid in user_show5_messages[chat_id]:
+                try:
+                    bot.delete_message(chat_id, mid)
+                except:
+                    pass
+            user_show5_messages[chat_id] = []
+
+    # Попытка 1: Отправляем напрямую по URL (Telegram сам скачает)
+    media_group_urls = []
+    for i, url in enumerate(project_urls):
+        cap = caption if i == 0 else ""
+        media_group_urls.append(types.InputMediaPhoto(media=url, caption=cap, parse_mode="HTML"))
+
+    try:
+        sent_messages = bot.send_media_group(chat_id=chat_id, media=media_group_urls)
+        if sent_messages:
+            user_last_album_ids[chat_id] = [msg.message_id for msg in sent_messages]
+        bot.send_message(chat_id, "Управление:", reply_markup=keyboard)
+        return
+    except Exception as e:
+        logging.warning(f"Telegram не смог скачать фото напрямую: {e}. Пробуем локально...")
+
+    # Попытка 2: Скачиваем локально (если Telegram не смог)
+    local_photos = []
+    for i, url in enumerate(project_urls):
+        local_path = download_image(url, f"{cat_id}_{project_index}_{i}.jpg")
+        if local_path: local_photos.append(local_path)
+
+    if local_photos:
+        media_group_files = []
+        for i, p in enumerate(local_photos):
+            cap = caption if i == 0 else ""
+            media_group_files.append(types.InputMediaPhoto(media=open(p, 'rb'), caption=cap, parse_mode="HTML"))
+
+        sent_messages = bot.send_media_group(chat_id=chat_id, media=media_group_files)
+        if sent_messages:
+            user_last_album_ids[chat_id] = [msg.message_id for msg in sent_messages]
+
+        for media in media_group_files: media.media.close()
+        for p in local_photos:
+            try:
+                os.remove(p)
+            except:
+                pass
+
+        bot.send_message(chat_id, "Управление:", reply_markup=keyboard)
     else:
-        bot.send_message(chat_id, f"Не удалось загрузить фото.\n\n{caption}", reply_markup=keyboard)
+        bot.send_message(chat_id, "Не удалось загрузить проект. Попробуйте позже.")
 
 
 @bot.message_handler(commands=['start', 'menu'])
 def cmd_start(message):
     send_main_menu(message.chat.id)
 
-
-# --- АДМИНКА ---
 
 @bot.message_handler(commands=['admin'])
 def cmd_admin(message):
@@ -157,8 +203,6 @@ def show_requests_menu(chat_id):
         )
         bot.send_message(chat_id, text)
 
-
-# --- ЗАЯВКА ---
 
 @bot.message_handler(content_types=['contact'])
 def handle_contact(message):
@@ -200,8 +244,6 @@ def handle_contact(message):
             logging.error(f"Не удалось отправить заявку админу: {e}")
 
 
-# --- ОСТАЛЬНОЕ ---
-
 @bot.callback_query_handler(func=lambda call: True)
 def handle_callback(call):
     chat_id = call.message.chat.id
@@ -230,8 +272,11 @@ def handle_callback(call):
                 pass
 
         elif data_cb in data.FAQ_ANSWERS:
-            bot.edit_message_text(f"<b>Ответ:</b>\n\n{data.FAQ_ANSWERS[data_cb]}", chat_id, msg_id,
-                                  reply_markup=core.get_faq_answer_menu())
+            try:
+                bot.edit_message_text(f"<b>Ответ:</b>\n\n{data.FAQ_ANSWERS[data_cb]}", chat_id, msg_id,
+                                      reply_markup=core.get_faq_answer_menu())
+            except ApiTelegramException:
+                pass
 
         elif data_cb == "request_measure":
             try:
@@ -243,61 +288,119 @@ def handle_callback(call):
 
         elif data_cb.startswith("cat_"):
             real_cat = data_cb[4:]
-            send_catalog_item(chat_id, real_cat, index=0, message_id=msg_id, is_edit=True)
+            send_catalog_project(chat_id, real_cat, project_index=0, message_id=msg_id, is_edit=True)
 
         elif data_cb.startswith("view_"):
             parts = data_cb.split("_")
             idx = int(parts[-1])
             real_cat = "_".join(parts[1:-1])
-            send_catalog_item(chat_id, real_cat, index=idx, message_id=msg_id, is_edit=True)
+            send_catalog_project(chat_id, real_cat, project_index=idx, message_id=msg_id, is_edit=True)
 
         elif data_cb.startswith("show5_"):
             real_cat = data_cb[6:]
-            photos = data.CATALOG[real_cat]["photos"][:5]
-            local_photos = []
-            for i, url in enumerate(photos):
-                local_path = download_image(url, f"album_{real_cat}_{i}.jpg")
-                if local_path: local_photos.append(local_path)
-            if local_photos:
-                media_group = [types.InputMediaPhoto(media=open(p, 'rb')) for p in local_photos]
-                bot.send_media_group(chat_id=chat_id, media=media_group)
-                for media in media_group: media.media.close()
-                for p in local_photos:
-                    try:
-                        os.remove(p)
-                    except:
-                        pass
-                bot.send_message(chat_id, "Действия с подборкой:", reply_markup=core.get_catalog_album_menu(real_cat))
-            else:
-                bot.send_message(chat_id, "Не удалось загрузить примеры. Попробуйте позже.")
+            projects = data.CATALOG[real_cat]["projects"]
+            cat_title = data.CATALOG[real_cat]['title']
+
             try:
                 bot.delete_message(chat_id, msg_id)
             except:
                 pass
 
+            if chat_id in user_show5_messages:
+                for mid in user_show5_messages[chat_id]:
+                    try:
+                        bot.delete_message(chat_id, mid)
+                    except:
+                        pass
+            user_show5_messages[chat_id] = []
+
+            msg_ids = []
+            msg = bot.send_message(chat_id, f"<b>Подборка 5 примеров ({cat_title}):</b>")
+            msg_ids.append(msg.message_id)
+
+            for i, project_urls in enumerate(projects[:5]):
+                # Пытаемся отправить по URL
+                media_group_urls = []
+                for j, url in enumerate(project_urls):
+                    cap = f"<b>{cat_title} вариант {i + 1}</b>" if j == 0 else ""
+                    media_group_urls.append(types.InputMediaPhoto(media=url, caption=cap, parse_mode="HTML"))
+
+                try:
+                    sent_msgs = bot.send_media_group(chat_id=chat_id, media=media_group_urls)
+                    msg_ids.extend([m.message_id for m in sent_msgs])
+                except Exception:
+                    # Если не вышло по URL, качаем локально
+                    local_photos = []
+                    for j, url in enumerate(project_urls):
+                        local_path = download_image(url, f"album_{real_cat}_{i}_{j}.jpg")
+                        if local_path: local_photos.append(local_path)
+
+                    if local_photos:
+                        media_group_files = []
+                        for j, p in enumerate(local_photos):
+                            cap = f"<b>{cat_title} вариант {i + 1}</b>" if j == 0 else ""
+                            media_group_files.append(
+                                types.InputMediaPhoto(media=open(p, 'rb'), caption=cap, parse_mode="HTML"))
+
+                        sent_msgs = bot.send_media_group(chat_id=chat_id, media=media_group_files)
+                        msg_ids.extend([m.message_id for m in sent_msgs])
+                        for media in media_group_files: media.media.close()
+                        for p in local_photos:
+                            try:
+                                os.remove(p)
+                            except:
+                                pass
+
+                # Кнопка под альбомом
+                btn_msg = bot.send_message(chat_id, f"Действия с вариантом {i + 1}:",
+                                           reply_markup=core.get_show5_item_menu(real_cat, i))
+                msg_ids.append(btn_msg.message_id)
+
+            msg = bot.send_message(chat_id, "Действия с подборкой:", reply_markup=core.get_catalog_album_menu(real_cat))
+            msg_ids.append(msg.message_id)
+            user_show5_messages[chat_id] = msg_ids
+
         elif data_cb.startswith("fav_"):
             parts = data_cb.split("_")
             idx = int(parts[-1])
             real_cat = "_".join(parts[1:-1])
-            photo_url = data.CATALOG[real_cat]["photos"][idx]
+            project_urls = data.CATALOG[real_cat]["projects"][idx]
+
             user_favs = core.user_favorites.setdefault(chat_id, [])
-            if photo_url not in user_favs:
-                user_favs.append(photo_url)
-                bot.answer_callback_query(call.id, "❤️ Добавлено в избранное!")
+            if project_urls[0] not in [p[0] for p in user_favs]:
+                user_favs.append(project_urls)
+                bot.answer_callback_query(call.id, "❤️ Проект добавлен в избранное!")
             else:
                 bot.answer_callback_query(call.id, "Уже в избранном")
-            send_catalog_item(chat_id, real_cat, index=idx, message_id=msg_id, is_edit=True)
+
+            if "Действия с вариантом" in call.message.text:
+                variant_idx = int(call.message.text.split()[-1].replace(":", "")) - 1
+                new_kb = types.InlineKeyboardMarkup()
+                new_kb.add(types.InlineKeyboardButton("💔 Убрать из избранного",
+                                                      callback_data=f"unfav_{real_cat}_{variant_idx}"))
+                bot.edit_message_reply_markup(chat_id, msg_id, reply_markup=new_kb)
+            else:
+                send_catalog_project(chat_id, real_cat, project_index=idx, message_id=msg_id, is_edit=True)
 
         elif data_cb.startswith("unfav_"):
             parts = data_cb.split("_")
             idx = int(parts[-1])
             real_cat = "_".join(parts[1:-1])
-            photo_url = data.CATALOG[real_cat]["photos"][idx]
+            project_urls = data.CATALOG[real_cat]["projects"][idx]
+
             user_favs = core.user_favorites.get(chat_id, [])
-            if photo_url in user_favs:
-                user_favs.remove(photo_url)
-                bot.answer_callback_query(call.id, "💔 Удалено из избранного")
-            send_catalog_item(chat_id, real_cat, index=idx, message_id=msg_id, is_edit=True)
+            user_favs = [p for p in user_favs if p[0] != project_urls[0]]
+            core.user_favorites[chat_id] = user_favs
+
+            bot.answer_callback_query(call.id, "💔 Проект удален из избранного")
+
+            if "Действия с вариантом" in call.message.text:
+                variant_idx = int(call.message.text.split()[-1].replace(":", "")) - 1
+                new_kb = types.InlineKeyboardMarkup()
+                new_kb.add(types.InlineKeyboardButton("❤️ В избранное", callback_data=f"fav_{real_cat}_{variant_idx}"))
+                bot.edit_message_reply_markup(chat_id, msg_id, reply_markup=new_kb)
+            else:
+                send_catalog_project(chat_id, real_cat, project_index=idx, message_id=msg_id, is_edit=True)
 
         elif data_cb == "favorites":
             user_favs = core.user_favorites.get(chat_id, [])
@@ -317,21 +420,42 @@ def handle_callback(call):
                     bot.delete_message(chat_id, msg_id)
                 except:
                     pass
-                bot.send_message(chat_id, f"Ваше избранное ({len(user_favs)} шт.):")
-                for idx, photo_url in enumerate(user_favs):
+                bot.send_message(chat_id, f"Ваше избранное ({len(user_favs)} проектов):")
+
+                for idx, project_urls in enumerate(user_favs):
+                    # Попытка отправить по URL
+                    media_group_urls = []
+                    for j, url in enumerate(project_urls):
+                        cap = f"Избранное #{idx + 1}" if j == 0 else ""
+                        media_group_urls.append(types.InputMediaPhoto(media=url, caption=cap, parse_mode="HTML"))
+
                     try:
-                        bot.send_photo(chat_id=chat_id, photo=photo_url,
-                                       reply_markup=core.get_favorite_item_menu(photo_url, idx))
-                    except ApiTelegramException:
-                        local_path = download_image(photo_url, f"fav_{idx}.jpg")
-                        if local_path:
-                            with open(local_path, 'rb') as f:
-                                bot.send_photo(chat_id=chat_id, photo=f,
-                                               reply_markup=core.get_favorite_item_menu(photo_url, idx))
-                            try:
-                                os.remove(local_path)
-                            except:
-                                pass
+                        bot.send_media_group(chat_id=chat_id, media=media_group_urls)
+                    except Exception:
+                        # Если не вышло, качаем локально
+                        local_photos = []
+                        for j, url in enumerate(project_urls):
+                            local_path = download_image(url, f"fav_{idx}_{j}.jpg")
+                            if local_path: local_photos.append(local_path)
+
+                        if local_photos:
+                            media_group_files = []
+                            for j, p in enumerate(local_photos):
+                                cap = f"Избранное #{idx + 1}" if j == 0 else ""
+                                media_group_files.append(
+                                    types.InputMediaPhoto(media=open(p, 'rb'), caption=cap, parse_mode="HTML"))
+
+                            bot.send_media_group(chat_id=chat_id, media=media_group_files)
+                            for media in media_group_files: media.media.close()
+                            for p in local_photos:
+                                try:
+                                    os.remove(p)
+                                except:
+                                    pass
+
+                    bot.send_message(chat_id, f"Проект #{idx + 1}",
+                                     reply_markup=core.get_favorite_item_menu(project_urls, idx))
+
                 bot.send_message(chat_id, "Управление:", reply_markup=core.get_favorites_empty_menu())
 
         elif data_cb.startswith("rm_fav_"):
@@ -339,27 +463,44 @@ def handle_callback(call):
             user_favs = core.user_favorites.get(chat_id, [])
             if 0 <= idx < len(user_favs):
                 user_favs.pop(idx)
-                bot.answer_callback_query(call.id, "Удалено из избранного")
+                bot.answer_callback_query(call.id, "Проект удален из избранного")
                 try:
                     bot.delete_message(chat_id, msg_id)
                 except:
                     pass
+
                 if user_favs:
-                    bot.send_message(chat_id, f"Ваше избранное ({len(user_favs)} шт.):")
-                    for i, p_url in enumerate(user_favs):
+                    bot.send_message(chat_id, f"Ваше избранное ({len(user_favs)} проектов):")
+                    for i, project_urls in enumerate(user_favs):
+                        media_group_urls = []
+                        for j, url in enumerate(project_urls):
+                            cap = f"Избранное #{i + 1}" if j == 0 else ""
+                            media_group_urls.append(types.InputMediaPhoto(media=url, caption=cap, parse_mode="HTML"))
+
                         try:
-                            bot.send_photo(chat_id=chat_id, photo=p_url,
-                                           reply_markup=core.get_favorite_item_menu(p_url, i))
-                        except ApiTelegramException:
-                            local_path = download_image(p_url, f"fav_{i}.jpg")
-                            if local_path:
-                                with open(local_path, 'rb') as f:
-                                    bot.send_photo(chat_id=chat_id, photo=f,
-                                                   reply_markup=core.get_favorite_item_menu(p_url, i))
-                                try:
-                                    os.remove(local_path)
-                                except:
-                                    pass
+                            bot.send_media_group(chat_id=chat_id, media=media_group_urls)
+                        except Exception:
+                            local_photos = []
+                            for j, url in enumerate(project_urls):
+                                local_path = download_image(url, f"fav_{i}_{j}.jpg")
+                                if local_path: local_photos.append(local_path)
+
+                            if local_photos:
+                                media_group_files = []
+                                for j, p in enumerate(local_photos):
+                                    cap = f"Избранное #{i + 1}" if j == 0 else ""
+                                    media_group_files.append(
+                                        types.InputMediaPhoto(media=open(p, 'rb'), caption=cap, parse_mode="HTML"))
+
+                                bot.send_media_group(chat_id=chat_id, media=media_group_files)
+                                for media in media_group_files: media.media.close()
+                                for p in local_photos:
+                                    try:
+                                        os.remove(p)
+                                    except:
+                                        pass
+                        bot.send_message(chat_id, f"Проект #{i + 1}",
+                                         reply_markup=core.get_favorite_item_menu(project_urls, i))
                     bot.send_message(chat_id, "Управление:", reply_markup=core.get_favorites_empty_menu())
                 else:
                     bot.send_message(chat_id, "Ваш список избранного пуст.",

@@ -28,49 +28,108 @@ FAQ_QUESTIONS = [
     ("faq_3", "Какие материалы вы используете?")
 ]
 
-# Ключи БЕЗ префикса cat_
 CATALOG = {
     "kitchen": {
-        "title": "Кухни",
-        "photos": [
-            "https://deposite.pictures/p/790d5b706de34c15b1d8474465543882",
-            "https://deposite.pictures/p/c663e4807bd2431b96b8e6092a274ce4",
-            "https://deposite.pictures/p/36cc4ee7cc654105b72280a10624e611",
-            "https://deposite.pictures/p/6824c31038454f5e8aee078a8aaa21af",
-            "https://deposite.pictures/p/31ce85dc4c7f49f492874d176f2575f2",
-            "https://deposite.pictures/p/dc63714e5c2f4c33bcdbf2499bc153c2",
-            "https://deposite.pictures/p/6fa9af639f54403682443fde26301843",
-            "https://deposite.pictures/p/1366ebca32214885af0198037dcaf91c",
-            "https://deposite.pictures/p/686946eff5ba4917ab0123f527d2343c",
-            "https://deposite.pictures/p/569999dff51344229d7236abd0cba371"
+        "title": "Кухня",
+        "projects": [
+            # Кухня 1
+            [
+                "https://i.imgur.com/mMLkNHD.jpeg",
+                "https://i.imgur.com/ugWwPAQ.jpeg"
+            ],
+            # Кухня 2
+            [
+                "https://i.imgur.com/PAQZArA.jpeg",
+                "https://i.imgur.com/ot6rqSv.jpeg"
+            ],
+            # Кухня 3
+            [
+                "https://i.imgur.com/SuallYK.jpeg",
+                "https://i.imgur.com/KeLhBQ9.jpeg",
+                "https://i.imgur.com/DswZRpk.jpeg",
+                "https://i.imgur.com/ftZf4yA.jpeg"
+            ],
+            # Кухня 4
+            ["https://i.imgur.com/1bl6CVp.jpeg"],
+            # Кухня 5
+            ["https://i.imgur.com/o8hq55H.jpeg"],
+            # Кухня 6
+            [
+                "https://i.imgur.com/SjhA7mK.jpeg",
+                "https://i.imgur.com/bbFUWSs.jpeg"
+            ],
+            # Кухня 7
+            ["https://i.imgur.com/HwSXkJP.jpeg"],
+            # Кухня 8
+            [
+                "https://i.imgur.com/qSQFcR4.jpeg",
+                "https://i.imgur.com/chNGzNE.jpeg",
+                "https://i.imgur.com/B3jY0bu.jpeg"
+            ],
+            # Кухня 9
+            [
+                "https://i.imgur.com/e6X47Fk.jpeg",
+                "https://i.imgur.com/EOn55Md.jpeg"
+            ],
+            # Кухня 10
+            [
+                "https://i.imgur.com/NUM7TAl.jpeg",
+                "https://i.imgur.com/nsrsKJR.jpeg",
+                "https://i.imgur.com/ADAJRfA.jpeg",
+                "https://i.imgur.com/Tzaghrg.jpeg"
+            ]
         ]
     },
     "wardrobe": {
-        "title": "Системы хранения",
-        "photos": [
-            "https://deposite.pictures/p/64f08c1b9ec547038c112b28a4df2188",
-            "https://deposite.pictures/p/9736ef4fd5b24381a03216db056af3f0",
-            "https://deposite.pictures/p/827769caa92b481a9e76da3432aa80d4",
-            "https://deposite.pictures/p/fb8649c494ed4c4db5e503694d1e4b82",
-            "https://deposite.pictures/p/87cf268a1aa7496d8f807cc32a9d4c10"
+        "title": "Система хранения",
+        "projects": [
+            # Шкаф 1
+            [
+                "https://i.imgur.com/kvXUsnv.jpeg",
+                "https://i.imgur.com/B2W6ECu.jpeg"
+            ],
+            # Шкаф 2
+            [
+                "https://i.imgur.com/Nqy1KFU.jpeg",
+                "https://i.imgur.com/K4FtuTD.jpeg"
+            ],
+            # Шкаф 3
+            [
+                "https://i.imgur.com/50syJOs.jpeg",
+                "https://i.imgur.com/9Re0KId.jpeg"
+            ]
         ]
     },
     "bath": {
-        "title": "Ванные комнаты",
-        "photos": [
-            "https://deposite.pictures/p/6e79e53cfb684724afd9717e9a9b1d82",
-            "https://deposite.pictures/p/ab9f5e62a6164b48bcca3a9fc2d3deb5",
-            "https://deposite.pictures/p/9f21229b75b44ccf8ef3652fd25d9258",
-            "https://deposite.pictures/p/1482149b5d184da38a04cf74ced715e5",
-            "https://deposite.pictures/p/9a00d9d7e89b4556bca902a0f9586c78"
+        "title": "Ванная",
+        "projects": [
+            # Ванная 1
+            [
+                "https://i.imgur.com/aKqj93s.jpeg",
+                "https://i.imgur.com/2GNlq44.jpeg"
+            ],
+            # Ванная 2
+            [
+                "https://i.imgur.com/fkabORV.jpeg",
+                "https://i.imgur.com/Gle22qy.jpeg",
+                "https://i.imgur.com/nRJL1oL.jpeg"
+            ],
+            # Ванная 3
+            [
+                "https://i.imgur.com/JMjWQjC.jpeg",
+                "https://i.imgur.com/uLmuGW2.jpeg"
+            ]
         ]
     },
     "ceil": {
-        "title": "Натяжные потолки",
-        "photos": [
-            "https://images.unsplash.com/photo-1513694203232-719a280e022f?q=80&w=1200&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=1200&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1505691938895-1758d7feb511?q=80&w=1200&auto=format&fit=crop"
+        "title": "Потолки",
+        "projects": [
+            # Потолки 1
+            ["https://i.imgur.com/24zzVll.jpeg"],
+            # Потолки 2
+            ["https://i.imgur.com/oQ1XKCj.jpeg"],
+            # Потолки 3
+            ["https://i.imgur.com/1rGkBMR.jpeg"]
         ]
     }
 }
@@ -86,7 +145,6 @@ REQUEST_SUCCESS = (
     "Ваша заявка принята. Мы свяжемся с вами в течение 15 минут (в рабочее время)."
 )
 
-# --- АДМИНКА ---
 ADMIN_PASSWORD = "admin"
 ADMIN_ENTER_PASSWORD = "🔒 Введите пароль для доступа к панели администратора:"
 ADMIN_WRONG_PASSWORD = "❌ Неверный пароль. Доступ запрещен."

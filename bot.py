@@ -8,8 +8,8 @@ from telebot.apihelper import ApiTelegramException
 import core
 import data
 
-TOKEN = os.getenv("MAXART_BOT_TOKEN", "ВАШ_ТОКЕН_ЗДЕСЬ")
-#TOKEN = "8533200799:AAFoaFuMqjY9lQqdYgohhtpT4R4wppH9wnE"
+#TOKEN = os.getenv("MAXART_BOT_TOKEN", "ВАШ_ТОКЕН_ЗДЕСЬ")
+TOKEN = "8533200799:AAFoaFuMqjY9lQqdYgohhtpT4R4wppH9wnE"
 MAIN_ADMIN_ID = 123456789  # Замените на ваш ID
 
 bot = TeleBot(TOKEN, parse_mode="HTML")

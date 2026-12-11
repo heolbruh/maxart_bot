@@ -13,6 +13,21 @@ TOKEN = "8533200799:AAFoaFuMqjY9lQqdYgohhtpT4R4wppH9wnE"
 MAIN_ADMIN_ID = 123456789  # Замените на ваш ID
 
 bot = TeleBot(TOKEN, parse_mode="HTML")
+try:
+    bot.set_chat_menu_button(
+        menu_button=types.MenuButtonCommands()
+    )
+    logging.info("Кнопка меню успешно настроена.")
+except Exception as e:
+    logging.error(f"Не удалось настроить кнопку меню: {e}")
+
+try:
+    bot.set_my_commands([
+        types.BotCommand("start", "Запустить бота и открыть меню"),
+
+    ])
+except Exception as e:
+    logging.error(f"Не удалось установить команды: {e}")
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 

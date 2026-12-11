@@ -225,7 +225,7 @@ def handle_contact(message):
             message.chat.id, data.REQUEST_SUCCESS, reply_markup=types.ReplyKeyboardRemove()
         )
         user_temp_request.pop(message.chat.id, None)
-        send_main_menu(message.chat.id)
+        #send_main_menu(message.chat.id)
 
         admin_text = (
             "🔔 <b>НОВАЯ ЗАЯВКА НА ЗАМЕР!</b>\n\n"
@@ -283,7 +283,7 @@ def process_request_phone(message):
 
     bot.send_message(message.chat.id, data.REQUEST_SUCCESS, reply_markup=types.ReplyKeyboardRemove())
     user_temp_request.pop(chat_id, None)
-    send_main_menu(chat_id)
+    #send_main_menu(chat_id)
 
     admin_text = (
         "🔔 <b>НОВАЯ ЗАЯВКА НА ЗАМЕР (Ручной ввод)!</b>\n\n"

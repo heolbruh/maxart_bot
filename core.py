@@ -1,11 +1,60 @@
 # -*- coding: utf-8 -*-
+import json
+import os
 from telebot import types
 import data
 
 LOGO_PATH = "source/logo.png"
-user_favorites = {}
-all_requests = []
+REQUESTS_FILE = "requests.json"
 
+user_favorites = {}
+
+
+# --- РАБОТА С ЗАЯВКАМИ ---
+
+def load_requests():
+    """Загружает список заявок из JSON-файла."""
+    if os.path.exists(REQUESTS_FILE):
+        try:
+            with open(REQUESTS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Ошибка чтения {REQUESTS_FILE}: {e}")
+            return []
+    return []
+
+
+def save_requests(requests_list):
+    """Сохраняет список заявок в JSON-файл."""
+    try:
+        with open(REQUESTS_FILE, "w", encoding="utf-8") as f:
+            json.dump(requests_list, f, ensure_ascii=False, indent=4)
+    except Exception as e:
+        print(f"Ошибка записи в {REQUESTS_FILE}: {e}")
+
+
+# Загружаем заявки при старте
+all_requests = load_requests()
+
+
+def add_request(req_data):
+    """Добавляет заявку и сохраняет изменения."""
+    global all_requests
+    all_requests.append(req_data)
+    save_requests(all_requests)
+
+
+def remove_request(req_index):
+    """Удаляет заявку по индексу и сохраняет изменения."""
+    global all_requests
+    if 0 <= req_index < len(all_requests):
+        all_requests.pop(req_index)
+        save_requests(all_requests)
+        return True
+    return False
+
+
+# --- КЛАВИАТУРЫ ---
 
 def get_main_menu():
     kb = types.InlineKeyboardMarkup(row_width=1)
@@ -43,7 +92,6 @@ def get_faq_answer_menu():
 
 
 def get_catalog_view_menu(cat_id, project_index, is_fav=False):
-    """Динамическая клавиатура для просмотра проекта."""
     kb = types.InlineKeyboardMarkup(row_width=2)
     proj_count = len(data.CATALOG[cat_id]["projects"])
 
@@ -57,7 +105,6 @@ def get_catalog_view_menu(cat_id, project_index, is_fav=False):
 
     kb.add(types.InlineKeyboardButton("Показать 5 примеров", callback_data=f"show5_{cat_id}"))
 
-    # Меняем текст в зависимости от того, в избранном ли проект
     if is_fav:
         kb.add(types.InlineKeyboardButton("💔 Убрать из избранного", callback_data=f"unfav_{cat_id}_{project_index}"))
     else:
@@ -75,7 +122,6 @@ def get_catalog_album_menu(cat_id):
 
 
 def get_show5_item_menu(cat_id, project_index):
-    """Клавиатура под каждым из 5 альбомов."""
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("❤️ В избранное", callback_data=f"fav_{cat_id}_{project_index}"))
     return kb
@@ -96,11 +142,20 @@ def get_favorite_item_menu(project_urls, idx):
 def get_request_phone_menu():
     kb = types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
     button_phone = types.KeyboardButton(text="📱 Отправить мой номер", request_contact=True)
+    button_cancel = types.KeyboardButton(text="❌ Отмена")
     kb.add(button_phone)
+    kb.add(button_cancel)
     return kb
 
 
 def get_cancel_request_menu():
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("⬅️ Отмена", callback_data="main_menu"))
+    return kb
+
+
+def get_admin_request_menu(req_idx):
+    """Кнопка удаления для конкретной заявки."""
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(types.InlineKeyboardButton("❌ Удалить заявку", callback_data=f"del_req_{req_idx}"))
     return kb
